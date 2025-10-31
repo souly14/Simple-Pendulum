@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>단진자 시뮬레이션: 예측 가능한 운동</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax CDN 추가 -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
+        .canvas-container { border: 1px solid #ddd; border-radius: 8px; background-color: #eef2f7; }
+        .slider-label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+        .formula-box { background-color: #e0f2fe; border-left: 4px solid #0077c9; padding: 12px; border-radius: 4px; margin-top: 10px; }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex flex-col items-center">
+
+    <div class="w-full max-w-4xl">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">단진자 시뮬레이션: 예측 가능한 운동</h1>
+        <p class="text-gray-600 mb-6">뉴턴의 미분방정식을 룽게-쿠타 4차(RK4) 방법으로 해석합니다. 길이(\(L\))나 초기각(\(\theta_0\))을 조절하며 움직임을 관찰해 보세요.</p>
+    </div>
+
+    <div class="w-full max-w-4xl flex flex-col md:flex-row gap-6">
+        <!-- 설정 패널 -->
+        <div class="w-full md:w-1/3 p-4 card h-fit">
+            <h2 class="text-xl font-semibold mb-4 text-blue-700">단진자 설정</h2>
+
+            <!-- 길이 L -->
+            <div class="mb-4">
+                <div class="slider-label"><span>진자 길이 (L):</span> <span id="lengthValue" class="text-blue-600">1.0 m</span></div>
+                <input type="range" id="lengthSlider" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- 초기 각도 Theta -->
+            <div class="mb-4">
+                <div class="slider-label"><span>초기 각도 (\(\theta_0\)):</span> <span id="angleValue" class="text-blue-600">60 °</span></div>
+                <input type="range" id="angleSlider" min="5" max="170" step="1" value="60" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- 중력 가속도 G -->
+            <div class="mb-4">
+                <div class="slider-label"><span>중력 가속도 (g):</span> <span id="gravityValue" class="text-blue-600">9.81 m/s²</span></div>
+                <input type="range" id="gravitySlider" min="1" max="25" step="0.01" value="9.81" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <button id="resetButton" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-150">
+                시뮬레이션 리셋
+            </button>
+
+            <div class="formula-box">
+                <p class="text-sm font-semibold mb-1">단진자 운동 방정식 (ODE):</p>
+                <p class="text-base font-mono">\[\frac{d^2\theta}{dt^2} = -\frac{g}{L}\sin(\theta)\]</p>
+                
+                <div class="mt-4 text-sm">
+                    <p class="font-semibold">운동 방정식 유도:</p>
+                    <ol class="list-decimal list-inside space-y-2 mt-2">
+                        <li>각운동 기본 개념:
+                            <ul class="list-disc list-inside ml-4 mt-1">
+                                <li>각속도: \(\omega = \frac{d\theta}{dt}\)</li>
+                                <li>각가속도: \(\alpha = \frac{d\omega}{dt} = \frac{d^2\theta}{dt^2}\)</li>
+                            </ul>
+                        </li>
+                        <li>선형 운동과 각운동의 관계:
+                            <ul class="list-disc list-inside ml-4 mt-1">
+                                <li>접선 속도: \(v = L\omega\)</li>
+                                <li>접선 가속도: \(a_t = L\alpha\)</li>
+                            </ul>
+                        </li>
+                        <li>힘의 분석:
+                            <ul class="list-disc list-inside ml-4 mt-1">
+                                <li>중력의 접선 성분: \(F_t = -mg\sin(\theta)\)</li>
+                                <li>뉴턴 제2법칙: \(F_t = ma_t\)</li>
+                            </ul>
+                        </li>
+                        <li>운동방정식 도출:
+                            <ul class="list-disc list-inside ml-4 mt-1">
+                                <li>\(-mg\sin(\theta) = mL\alpha\)</li>
+                                <li>\(-g\sin(\theta) = L\frac{d^2\theta}{dt^2}\)</li>
+                                <li>\(\therefore \frac{d^2\theta}{dt^2} = -\frac{g}{L}\sin(\theta)\)</li>
+                            </ul>
+                        </li>
+                    </ol>
+                </div>
+
+                <p class="text-sm mt-4 font-semibold mb-1">예측 주기 (작은 각 근사):</p>
+                <p class="text-base font-mono">\[T = 2\pi\sqrt{\frac{L}{g}}\]</p>
+
+                <div class="mt-4 text-sm">
+                    <p class="font-semibold">주기 공식 유도:</p>
+                    <ol class="list-decimal list-inside space-y-2 mt-2">
+                        <li>작은 각도에서 \(\sin(\theta) \approx \theta\) 근사 적용</li>
+                        <li>단순화된 방정식: \[\frac{d^2\theta}{dt^2} = -\frac{g}{L}\theta\]</li>
+                        <li>이는 단순 조화 진동자 방정식: \[\frac{d^2\theta}{dt^2} = -\omega^2\theta\]</li>
+                        <li>여기서 \(\omega = \sqrt{\frac{g}{L}}\)는 각진동수</li>
+                        <li>주기는 \(T = \frac{2\pi}{\omega} = 2\pi\sqrt{\frac{L}{g}}\)</li>
+                    </ol>
+                    <p class="mt-2 text-xs text-gray-600">※ 작은 각 근사는 약 15° 이내에서 매우 정확합니다.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 캔버스 및 그래프 -->
+        <div class="w-full md:w-2/3 flex flex-col gap-6">
+            <div class="p-4 card canvas-container flex justify-center items-center h-96">
+                <canvas id="pendulumCanvas" class="w-full h-full"></canvas>
+            </div>
+
+            <div class="p-4 card h-96">
+                <h3 class="text-lg font-semibold mb-2">Phase Space (위치 vs 속도)</h3>
+                <canvas id="phaseCanvas" class="w-full h-80"></canvas>
+                <p class="text-sm text-gray-500 mt-1">단진자는 항상 닫힌 **폐곡선**을 그리며, 예측 가능합니다.</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 글로벌 설정
+        const G = 9.81; // 중력 가속도 기본값
+        const M = 1.0; // 질량 (단진자 공식에서 약분되므로 1.0으로 고정)
+
+        // 캔버스 설정
+        const pCanvas = document.getElementById('pendulumCanvas');
+        const ctxP = pCanvas.getContext('2d');
+        const phaseCanvas = document.getElementById('phaseCanvas');
+        const ctxPhase = phaseCanvas.getContext('2d');
+
+        let L, g; // 길이와 중력 변수
+        let theta, omega; // 각도 (rad), 각속도 (rad/s)
+        let phasePoints = []; // Phase Space 궤적 저장 배열 (순수 theta, omega 값)
+
+        let lastTime; // 애니메이션 루프 시간 관리
+        const DT = 0.01; // 수치 해석 시간 간격 (Time Step)
+        const MAX_POINTS = 3000; // 궤적 최대 개수
+
+        // 슬라이더 요소
+        const lengthSlider = document.getElementById('lengthSlider');
+        const angleSlider = document.getElementById('angleSlider');
+        const gravitySlider = document.getElementById('gravitySlider');
+        const resetButton = document.getElementById('resetButton');
+
+        // 상태 초기화 함수
+        function init() {
+            L = parseFloat(lengthSlider.value);
+            g = parseFloat(gravitySlider.value);
+
+            // 초기 각도를 라디안으로 변환 (deg * pi / 180)
+            const initialAngleDeg = parseFloat(angleSlider.value);
+            theta = initialAngleDeg * (Math.PI / 180);
+
+            omega = 0; // 초기 각속도 0
+            phasePoints = [];
+
+            // UI 업데이트
+            document.getElementById('lengthValue').textContent = L.toFixed(1) + ' m';
+            document.getElementById('angleValue').textContent = initialAngleDeg + ' °';
+            document.getElementById('gravityValue').textContent = g.toFixed(2) + ' m/s²';
+        }
+
+        // --- 핵심: RK4 (Runge-Kutta 4차) 알고리즘 ---
+        // 단진자의 1계 연립 미분방정식 정의
+        function pendulum_derivs(theta, omega) {
+            // d(theta)/dt = omega
+            const dtheta_dt = omega;
+            // d(omega)/dt = - (g/L) * sin(theta)
+            const domega_dt = -(g / L) * Math.sin(theta);
+            return [dtheta_dt, domega_dt];
+        }
+
+        // RK4 step
+        function rk4(dt, theta_prev, omega_prev) {
+            // 1. K1 계산
+            const [k1_theta, k1_omega] = pendulum_derivs(theta_prev, omega_prev);
+
+            // 2. K2 계산 (t + dt/2 시점)
+            const theta_k2 = theta_prev + k1_theta * dt / 2;
+            const omega_k2 = omega_prev + k1_omega * dt / 2;
+            const [k2_theta, k2_omega] = pendulum_derivs(theta_k2, omega_k2);
+
+            // 3. K3 계산 (t + dt/2 시점)
+            const theta_k3 = theta_prev + k2_theta * dt / 2;
+            // -- 오류 수정 지점: omega_k3 계산에는 k2_omega를 사용해야 합니다. --
+            const omega_k3 = omega_prev + k2_omega * dt / 2; 
+            const [k3_theta, k3_omega] = pendulum_derivs(theta_k3, omega_k3);
+
+            // 4. K4 계산 (t + dt 시점)
+            const theta_k4 = theta_prev + k3_theta * dt;
+            const omega_k4 = omega_prev + k3_omega * dt;
+            const [k4_theta, k4_omega] = pendulum_derivs(theta_k4, omega_k4);
+
+            // 5. 다음 상태 계산 (가중 평균)
+            const dtheta = (k1_theta + 2 * k2_theta + 2 * k3_theta + k4_theta) * (dt / 6);
+            const domega = (k1_omega + 2 * k2_omega + 2 * k3_omega + k4_omega) * (dt / 6);
+
+            // 다음 상태 업데이트
+            theta = theta_prev + dtheta;
+            omega = omega_prev + domega;
+        }
+        // --- RK4 끝 ---
+
+        // 캔버스 그리기 함수
+        function drawPendulum() {
+            pCanvas.width = pCanvas.offsetWidth;
+            pCanvas.height = pCanvas.offsetHeight;
+            const PIVOT_X = pCanvas.width / 2;
+            const PIVOT_Y = 50;
+            const SCALE = 200; // 캔버스 크기에 맞게 스케일 조정 (L=2.0일 때도 캔버스 안에 들어오도록)
+
+            ctxP.clearRect(0, 0, pCanvas.width, pCanvas.height);
+
+            // 진자 끝점 좌표 계산 (삼각함수 활용)
+            const x = PIVOT_X + L * SCALE * Math.sin(theta);
+            const y = PIVOT_Y + L * SCALE * Math.cos(theta);
+
+            // 1. 진자 줄 (Line)
+            ctxP.beginPath();
+            ctxP.moveTo(PIVOT_X, PIVOT_Y);
+            ctxP.lineTo(x, y);
+            ctxP.lineWidth = 2;
+            ctxP.strokeStyle = '#333';
+            ctxP.stroke();
+
+            // 2. 진자 추 (Bob)
+            ctxP.beginPath();
+            ctxP.arc(x, y, 15, 0, 2 * Math.PI);
+            ctxP.fillStyle = '#1e88e5'; // 파란색
+            ctxP.fill();
+            ctxP.lineWidth = 2;
+            ctxP.strokeStyle = '#0d47a1';
+            ctxP.stroke();
+
+            // 3. 고정점 (Pivot)
+            ctxP.beginPath();
+            ctxP.arc(PIVOT_X, PIVOT_Y, 5, 0, 2 * Math.PI);
+            ctxP.fillStyle = '#e53935'; // 빨간색
+            ctxP.fill();
+        }
+
+        function drawPhaseSpace() {
+            phaseCanvas.width = phaseCanvas.offsetWidth;
+            phaseCanvas.height = phaseCanvas.offsetHeight;
+
+            // Phase Space 축 범위 설정 (임의의 적절한 범위)
+            const maxTheta = 4; // 라디안 (약 230도)
+            const maxOmega = 8; // 각속도
+
+            const centerX = phaseCanvas.width / 2;
+            const centerY = phaseCanvas.height / 2;
+            // 캔버스 크기에 맞게 스케일링
+            const scaleX = phaseCanvas.width / (maxTheta * 2);
+            const scaleY = phaseCanvas.height / (maxOmega * 2);
+
+            ctxPhase.clearRect(0, 0, phaseCanvas.width, phaseCanvas.height);
+
+            // 축 그리기
+            ctxPhase.strokeStyle = '#ccc';
+            ctxPhase.beginPath();
+            ctxPhase.moveTo(0, centerY); // X축 (theta)
+            ctxPhase.lineTo(phaseCanvas.width, centerY);
+            ctxPhase.moveTo(centerX, 0); // Y축 (omega)
+            ctxPhase.lineTo(centerX, phaseCanvas.height);
+            ctxPhase.stroke();
+
+            // 궤적 그리기 (Closed Loop 확인)
+            if (phasePoints.length > 1) {
+                ctxPhase.beginPath();
+                ctxPhase.strokeStyle = '#4caf50'; // 녹색
+                ctxPhase.lineWidth = 1.5;
+
+                // **수정된 로직:** 첫 번째 점으로 이동 후, 모든 점을 순서대로 연결합니다.
+                // 저장된 순수 값을 캔버스 좌표로 변환
+                const startX = centerX + phasePoints[0].theta * scaleX;
+                const startY = centerY - phasePoints[0].omega * scaleY;
+                ctxPhase.moveTo(startX, startY);
+
+                for (let i = 1; i < phasePoints.length; i++) {
+                    const currentX = centerX + phasePoints[i].theta * scaleX;
+                    const currentY = centerY - phasePoints[i].omega * scaleY;
+                    ctxPhase.lineTo(currentX, currentY);
+                }
+                ctxPhase.stroke();
+            }
+
+            // 현재 위치 (점)
+            const currentPlotX = centerX + theta * scaleX;
+            const currentPlotY = centerY - omega * scaleY;
+
+            ctxPhase.beginPath();
+            ctxPhase.arc(currentPlotX, currentPlotY, 4, 0, 2 * Math.PI);
+            ctxPhase.fillStyle = '#e53935'; // 빨간색
+            ctxPhase.fill();
+
+            // 축 레이블 (MathJax 렌더링)
+            ctxPhase.font = '14px serif';
+            ctxPhase.fillStyle = '#333';
+            ctxPhase.fillText("위치 (θ)", phaseCanvas.width - 60, centerY + 15);
+            ctxPhase.fillText("속도 (ω)", centerX + 5, 15);
+
+            // 하단 설명 텍스트
+            ctxPhase.font = '12px sans-serif';
+            ctxPhase.fillStyle = '#666';
+            ctxPhase.fillText("단진자는 항상 닫힌 궤적을 그리며, 예측 가능합니다.", 10, phaseCanvas.height - 10);
+        }
+
+        // 메인 애니메이션 루프
+        function animate(timestamp) {
+            if (lastTime === undefined) {
+                lastTime = timestamp;
+            }
+            const deltaTime = (timestamp - lastTime) / 1000; // 초 단위
+
+            // RK4 시뮬레이션은 고정된 DT로 여러 번 실행하여 정확도 확보
+            const numSteps = Math.ceil(deltaTime / DT);
+            for (let i = 0; i < numSteps; i++) {
+                rk4(DT, theta, omega);
+                
+                // 궤적 기록 (매 5 스텝마다 기록하여 성능 확보 및 부드러운 선)
+                if (i % 5 === 0) { 
+                    phasePoints.push({
+                        theta: theta, // 순수 라디안 값
+                        omega: omega
+                    });
+                }
+            }
+            
+            // 최대 궤적 개수 제한
+            if (phasePoints.length > MAX_POINTS) {
+                phasePoints.splice(0, phasePoints.length - MAX_POINTS); // 오래된 데이터 삭제
+            }
+
+
+            drawPendulum();
+            drawPhaseSpace();
+
+            lastTime = timestamp;
+            requestAnimationFrame(animate);
+        }
+
+        // 이벤트 리스너
+        function setupEventListeners() {
+            const sliders = [lengthSlider, angleSlider, gravitySlider];
+            sliders.forEach(slider => {
+                slider.addEventListener('input', () => {
+                    init();
+                    lastTime = undefined; // 애니메이션 시간 재설정
+                });
+            });
+            resetButton.addEventListener('click', () => {
+                init();
+                lastTime = undefined;
+            });
+        }
+
+        // 초기화 및 시작
+        init();
+        setupEventListeners();
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
